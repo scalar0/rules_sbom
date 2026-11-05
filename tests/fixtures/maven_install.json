@@ -1,0 +1,23 @@
+{
+	"version": "3",
+	"artifacts": {
+		"org.example:first": {
+			"version": "1.2.3",
+			"shasums": {
+				"jar": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+			}
+		},
+		"org.example:second": {
+			"version": "4.5.6",
+			"shasums": {
+				"jar": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+			}
+		}
+	},
+	"repositories": {
+		"https://example.invalid/maven/": [
+			"org.example:first",
+			"org.example:second"
+		]
+	}
+}

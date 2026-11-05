@@ -3,6 +3,7 @@ package(default_visibility = ["//tests:__subpackages__"])
 exports_files([
     "Cargo.lock",
     "empty.lock",
+    "maven_install.json",
     "package-lock.json",
 ])
 
@@ -10,4 +11,5 @@ exports_files([
     "config.yaml",
     "exclude.yaml",
     "legacy.yaml",
+    "java.yaml",
 ])

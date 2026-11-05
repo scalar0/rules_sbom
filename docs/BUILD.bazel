@@ -16,6 +16,7 @@ bzl_library(
     name = "rules_sources",
     srcs = [
         "//:defs.bzl",
+        "//private:java.bzl",
         "//private:rules.bzl",
     ],
     deps = [
@@ -48,7 +49,12 @@ stardoc(
     name = "rules",
     out = "generated/rules.md",
     input = "//:defs.bzl",
-    symbol_names = ["sbom"],
+    symbol_names = [
+        "jdk_release",
+        "maven_sbom_inputs",
+        "osgi_bundle_sbom",
+        "sbom",
+    ],
     deps = [":rules_sources"],
 )
 

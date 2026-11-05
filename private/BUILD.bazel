@@ -1,7 +1,39 @@
-load("@cargo_license_deps//:requirements.bzl", "requirement")
 load("@rules_python//python:defs.bzl", "py_binary", "py_library")
+load("@sbom_python_deps//:requirements.bzl", "requirement")
 
 package(default_visibility = ["//:__subpackages__"])
+
+py_library(
+    name = "maven_license_library",
+    srcs = [
+        "maven_licenses.py",
+        "maven_pom.py",
+    ],
+    deps = [
+        requirement("defusedxml"),
+        requirement("packaging"),
+    ],
+)
+
+py_binary(
+    name = "maven_licenses",
+    srcs = ["maven_licenses.py"],
+    legacy_create_init = False,
+    python_version = "3.14",
+    deps = [":maven_license_library"],
+)
+
+py_binary(
+    name = "java_metadata",
+    srcs = ["java_metadata.py"],
+    legacy_create_init = False,
+    python_version = "3.14",
+)
+
+py_library(
+    name = "java_metadata_library",
+    srcs = ["java_metadata.py"],
+)
 
 py_binary(
     name = "validate_licenses",
@@ -18,6 +50,9 @@ py_library(
 )
 
 exports_files([
+    "maven_enrich.jq",
+    "maven_license_evidence.schema.json",
+    "java.bzl",
     "releases.bzl",
     "rules.bzl",
     "scan.sh",
@@ -25,6 +60,4 @@ exports_files([
     "cargo.bzl",
     "license_metadata.bzl",
     "enrich.jq",
-    "requirements.txt",
-    "requirements.in",
 ])

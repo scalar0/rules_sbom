@@ -35,14 +35,19 @@ def _metadata_impl(ctx):
         source["root"] = "sources/" + key
         source["manifests"] = staged[key]
     ctx.file("sources.json", json.encode({"schema_version": 1, "sources": sources}))
+    manifests = sorted([
+        "sources/" + key + "/" + path
+        for key, paths in staged.items()
+        for path in paths
+    ])
     ctx.file("BUILD.bazel", """load("@rules_sbom//private:license_metadata.bzl", "license_metadata")
 license_metadata(
     name = "licenses",
     src = "sources.json",
-    manifests = glob(["sources/**/Cargo.toml"], allow_empty = True),
+    manifests = %s,
     visibility = ["//visibility:public"],
 )
-""")
+""" % repr(manifests))
 
 cargo_metadata_repository = repository_rule(
     implementation = _metadata_impl,

@@ -1,0 +1,167 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"title": "Maven license evidence",
+	"description": "POM license evidence for every artifact in the declared Maven lockfiles.",
+	"type": "object",
+	"additionalProperties": false,
+	"required": ["packages", "documents", "summary"],
+	"properties": {
+		"packages": {
+			"type": "array",
+			"items": { "$ref": "#/$defs/package" }
+		},
+		"documents": {
+			"type": "array",
+			"description": "Fetched POM bytes, including POMs that fail XML or coordinate checks.",
+			"items": {
+				"type": "object",
+				"additionalProperties": false,
+				"required": [
+					"coordinate",
+					"requested_url",
+					"final_url",
+					"sha256"
+				],
+				"properties": {
+					"coordinate": { "type": "string" },
+					"requested_url": { "type": "string" },
+					"final_url": { "type": "string" },
+					"sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+				}
+			}
+		},
+		"summary": {
+			"type": "object",
+			"additionalProperties": false,
+			"required": [
+				"locked",
+				"resolved",
+				"unresolved",
+				"preserved",
+				"not_scanned",
+				"with_declarations",
+				"spdx_normalized"
+			],
+			"properties": {
+				"locked": { "type": "integer", "minimum": 0 },
+				"resolved": { "type": "integer", "minimum": 0 },
+				"unresolved": { "type": "integer", "minimum": 0 },
+				"preserved": { "type": "integer", "minimum": 0 },
+				"not_scanned": { "type": "integer", "minimum": 0 },
+				"with_declarations": {
+					"type": "integer",
+					"minimum": 0,
+					"description": "Packages with usable extracted declarations. This excludes preserved existing licenses."
+				},
+				"spdx_normalized": {
+					"type": "integer",
+					"minimum": 0,
+					"description": "Packages for which every extracted license has a canonical SPDX expression."
+				}
+			}
+		}
+	},
+	"$defs": {
+		"strings": { "type": "array", "items": { "type": "string" } },
+		"fields": {
+			"type": "object",
+			"additionalProperties": false,
+			"required": ["name", "url", "distribution", "comments"],
+			"properties": {
+				"name": { "type": "string" },
+				"url": { "type": "string" },
+				"distribution": { "type": "string" },
+				"comments": { "type": "string" }
+			}
+		},
+		"package": {
+			"type": "object",
+			"additionalProperties": false,
+			"required": [
+				"coordinate",
+				"purl",
+				"package_ids",
+				"unlicensed_package_ids",
+				"repositories",
+				"status",
+				"diagnostics",
+				"export_diagnostics",
+				"licenses",
+				"declarations",
+				"pom_chain",
+				"existing_license_count"
+			],
+			"properties": {
+				"coordinate": { "type": "string" },
+				"purl": { "type": "string" },
+				"package_ids": { "$ref": "#/$defs/strings" },
+				"unlicensed_package_ids": {
+					"$ref": "#/$defs/strings",
+					"description": "The subset of package_ids that lacked licenses before Maven extraction."
+				},
+				"repositories": { "$ref": "#/$defs/strings" },
+				"status": {
+					"enum": [
+						"resolved",
+						"unresolved",
+						"preserved",
+						"not_scanned"
+					]
+				},
+				"diagnostics": { "$ref": "#/$defs/strings" },
+				"export_diagnostics": { "$ref": "#/$defs/strings" },
+				"pom_chain": {
+					"$ref": "#/$defs/strings",
+					"description": "The child coordinate followed by the available parent coordinates."
+				},
+				"existing_license_count": { "type": "integer", "minimum": 0 },
+				"licenses": {
+					"type": "array",
+					"description": "Native Syft license additions. Separate entries have no inferred AND or OR relationship.",
+					"items": {
+						"type": "object",
+						"additionalProperties": false,
+						"required": [
+							"value",
+							"spdxExpression",
+							"type",
+							"urls",
+							"locations"
+						],
+						"properties": {
+							"value": { "type": "string", "minLength": 1 },
+							"spdxExpression": { "type": "string" },
+							"type": { "const": "declared" },
+							"urls": { "$ref": "#/$defs/strings" },
+							"locations": { "type": "array", "maxItems": 0 }
+						}
+					}
+				},
+				"declarations": {
+					"type": "array",
+					"items": {
+						"type": "object",
+						"additionalProperties": false,
+						"required": [
+							"raw",
+							"resolved",
+							"declaring_pom",
+							"evidence_url",
+							"usable"
+						],
+						"properties": {
+							"raw": { "$ref": "#/$defs/fields" },
+							"resolved": { "$ref": "#/$defs/fields" },
+							"declaring_pom": { "type": "string" },
+							"evidence_url": { "type": "string" },
+							"usable": {
+								"type": "boolean",
+								"description": "False when a coordinate mismatch or relocation prevents license assignment."
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+}

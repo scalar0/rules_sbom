@@ -1,0 +1,13 @@
+[project]
+name = "rules-sbom"
+version = "0.1.0"
+requires-python = ">=3.14,<3.15"
+dependencies = ["defusedxml==0.7.1", "packaging==26.3"]
+
+[dependency-groups]
+test = ["jsonschema==4.26.0"]
+
+[tool.uv]
+default-groups = ["test"]
+package = false
+python-preference = "only-managed"

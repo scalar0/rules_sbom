@@ -1,0 +1,14 @@
+{
+	"version": "3",
+	"artifacts": {
+		"org.example:example": {
+			"version": "1",
+			"shasums": {
+				"jar": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+			}
+		}
+	},
+	"repositories": {
+		"https://example.invalid/maven/": ["org.example:example"]
+	}
+}

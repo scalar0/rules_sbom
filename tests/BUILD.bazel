@@ -1,8 +1,178 @@
-load("@rules_python//python:defs.bzl", "py_test")
-load("//:defs.bzl", "sbom")
+load("@rules_python//python:defs.bzl", "py_binary", "py_library", "py_test")
+load("@sbom_python_deps//:requirements.bzl", "requirement")
+load("//:defs.bzl", "jdk_release", "maven_sbom_inputs", "osgi_bundle_sbom", "sbom")
 load("//toolchains:toolchain.bzl", "syft_toolchain")
 load(":analysis_tests.bzl", "analysis_tests")
+load(":java_fixtures.bzl", "jdk_fixture")
+load(":maven_testing.bzl", "maven_integration_test")
 load(":testing.bzl", "directory", "jq_script_test", "json_test", "script_tool")
+
+py_library(
+    name = "maven_fixtures",
+    srcs = ["maven_fixtures.py"],
+)
+
+py_test(
+    name = "maven_licenses_test",
+    srcs = ["maven_licenses_test.py"],
+    data = ["//private:maven_license_evidence.schema.json"],
+    legacy_create_init = False,
+    python_version = "3.14",
+    deps = [
+        ":maven_fixtures",
+        "//private:maven_license_library",
+        requirement("jsonschema"),
+    ],
+)
+
+py_binary(
+    name = "maven_integration_driver",
+    srcs = ["maven_integration.py"],
+    legacy_create_init = False,
+    main = "maven_integration.py",
+    python_version = "3.14",
+    deps = [
+        ":maven_fixtures",
+        requirement("jsonschema"),
+    ],
+)
+
+maven_license_files = maven_sbom_inputs(
+    name = "maven_license_inputs",
+    artifacts = [
+        "org.example:example:1",
+        "org.example:other:1",
+    ],
+)
+
+maven_integration_test(
+    name = "maven_integration_test",
+    cargo_lock = "//tests/fixtures:Cargo.lock",
+    cargo_metadata = "@cargo_fixture_licenses//:licenses",
+    poms = maven_license_files,
+)
+
+py_test(
+    name = "java_metadata_test",
+    srcs = ["java_metadata_test.py"],
+    legacy_create_init = False,
+    python_version = "3.14",
+    deps = ["//private:java_metadata_library"],
+)
+
+py_binary(
+    name = "make_java_fixtures",
+    srcs = ["make_java_fixtures.py"],
+    legacy_create_init = False,
+    python_version = "3.14",
+)
+
+genrule(
+    name = "java_bundle_fixtures",
+    outs = [
+        "java_fixtures/first-1430.jar",
+        "java_fixtures/second.jar",
+    ],
+    cmd = "$(execpath :make_java_fixtures) $(OUTS)",
+    tools = [":make_java_fixtures"],
+)
+
+jdk_fixture(name = "java_jdk_fixture")
+
+jdk_release(
+    name = "java_jdk_release",
+    jdk = ":java_jdk_fixture",
+)
+
+osgi_bundle_sbom(
+    name = "java_bundle_metadata",
+    srcs = [":java_bundle_fixtures"],
+)
+
+java_maven_files = maven_sbom_inputs(
+    name = "java_maven",
+    artifacts = [
+        "org.example:first:1.2.3",
+        "org.example:second:4.5.6",
+    ],
+)
+
+sbom(
+    name = "maven_offline",
+    formats = ["syft-json"],
+    lockfiles = java_maven_files,
+    maven_lockfiles = ["//tests/fixtures:maven_install.json"],
+)
+
+filegroup(
+    name = "maven_offline_evidence",
+    srcs = [":maven_offline"],
+    output_group = "maven_license_evidence",
+)
+
+json_test(
+    name = "maven_offline_test",
+    srcs = [
+        ":maven_offline",
+        ":maven_offline_evidence",
+    ],
+    filter = "maven_offline.jq",
+)
+
+sbom(
+    name = "java_inventory",
+    config = "//tests/fixtures:java.yaml",
+    formats = [
+        "syft-json",
+        "cyclonedx-json",
+        "spdx-json@3.0",
+    ],
+    lockfiles = [
+        ":java_bundle_metadata",
+        ":java_jdk_release",
+    ] + java_maven_files,
+)
+
+filegroup(
+    name = "java_syft",
+    srcs = [":java_inventory"],
+    output_group = "syft-json",
+)
+
+filegroup(
+    name = "java_cdx",
+    srcs = [":java_inventory"],
+    output_group = "cyclonedx-json",
+)
+
+filegroup(
+    name = "java_spdx",
+    srcs = [":java_inventory"],
+    output_group = "spdx-json@3.0",
+)
+
+json_test(
+    name = "java_test",
+    srcs = [
+        ":java_bundle_metadata",
+        ":java_cdx",
+        ":java_spdx",
+        ":java_syft",
+    ],
+    filter = "java.jq",
+)
+
+jdk_fixture(
+    name = "jdk_without_compiler",
+    include_compiler = False,
+    tags = ["manual"],
+)
+
+jdk_fixture(
+    name = "jdk_without_java",
+    include_java = False,
+    tags = ["manual"],
+)
 
 filegroup(
     name = "enriched_syft",
@@ -43,6 +213,11 @@ filegroup(
 filegroup(
     name = "cargo_alias",
     srcs = ["//tests/fixtures:Cargo.lock"],
+)
+
+filegroup(
+    name = "maven_lock_alias",
+    srcs = ["//tests/fixtures:maven_install.json"],
 )
 
 filegroup(
@@ -282,6 +457,33 @@ sbom(
     config = "//tests/fixtures:config.yaml",
     formats = ["syft-json"],
     lockfiles = ["//tests/fixtures:Cargo.lock"],
+    tags = ["manual"],
+)
+
+sbom(
+    name = "online_maven_override",
+    allow_network = True,
+    cargo_licenses = ["@cargo_fixture_licenses//:licenses"],
+    formats = ["syft-json"],
+    lockfiles = ["//tests/fixtures:Cargo.lock"],
+    maven_lockfiles = ["//tests/fixtures:maven_install.json"],
+    tags = ["manual"],
+)
+
+filegroup(
+    name = "online_maven_override_evidence",
+    srcs = [":online_maven_override"],
+    output_group = "maven_license_evidence",
+    tags = ["manual"],
+)
+
+json_test(
+    name = "online_maven_override_test",
+    srcs = [
+        ":online_maven_override",
+        ":online_maven_override_evidence",
+    ],
+    filter = "maven_override.jq",
     tags = ["manual"],
 )
 

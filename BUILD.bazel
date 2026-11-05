@@ -1,6 +1,18 @@
+load("@rules_python//python/uv:lock.bzl", "lock")
+
+lock(
+    name = "python_lock",
+    srcs = ["pyproject.toml"],
+    out = "uv.lock",
+    python_version = "3.14",
+    tags = ["manual"],
+)
+
 exports_files(
     [
         "defs.bzl",
         "extensions.bzl",
+        "pyproject.toml",
+        "uv.lock",
     ],
 )

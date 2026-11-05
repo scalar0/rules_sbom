@@ -59,18 +59,39 @@ def _sbom_impl(ctx):
         if len(files) != 1 or files[0].is_directory:
             fail("Each cargo_licenses label must supply one metadata file: " + str(target.label))
         metadata.append(files[0])
+    maven_locks = []
+    for target in ctx.attr.maven_lockfiles:
+        files = target[DefaultInfo].files.to_list()
+        if len(files) != 1 or files[0].is_directory:
+            fail("Each maven_lockfiles label must supply one JSON lockfile: " + str(target.label))
+        if files[0] in maven_locks:
+            fail("Duplicate Maven lockfile: " + str(target.label))
+        maven_locks.append(files[0])
+    evidence = None
+    tools = [toolchain.files_to_run]
     args = ctx.actions.args()
     args.add(toolchain.syft)
     args.add(config)
     args.add("true" if ctx.attr.allow_network else "false")
     args.add(len(metadata))
+    args.add(len(maven_locks))
     enrichment_inputs = []
-    if metadata:
+    if metadata or maven_locks:
         jq = ctx.toolchains[TOOLCHAIN_TYPE].jqinfo.bin
         args.add(jq)
-        args.add(ctx.file._enrich)
+        args.add(ctx.file._enrich if metadata else "")
+        args.add(ctx.file._maven_enrich if maven_locks else "")
+        enrichment_inputs.append(jq)
+    if metadata:
         args.add_all(metadata)
-        enrichment_inputs = metadata + [jq, ctx.file._enrich]
+        enrichment_inputs.extend(metadata + [ctx.file._enrich])
+    if maven_locks:
+        evidence = ctx.actions.declare_file(ctx.label.name + "/maven_license_evidence.json")
+        args.add(ctx.executable._maven_licenses)
+        args.add(evidence)
+        args.add_all(maven_locks)
+        enrichment_inputs.extend(maven_locks + [ctx.file._maven_enrich, ctx.file._maven_schema])
+        tools.append(ctx.attr._maven_licenses[DefaultInfo].files_to_run)
     args.add(len(paths))
     for path, file in paths.items():
         args.add(file)
@@ -91,17 +112,20 @@ def _sbom_impl(ctx):
         executable = ctx.file._runner,
         arguments = [args],
         inputs = inputs + enrichment_inputs + [config, toolchain.syft],
-        tools = [toolchain.files_to_run],
-        outputs = outputs.values(),
+        tools = tools,
+        outputs = outputs.values() + ([evidence] if evidence else []),
         env = env,
         use_default_shell_env = False,
         execution_requirements = execution_requirements,
         mnemonic = "SbomScan",
         progress_message = "Scan lockfiles for %{label}",
     )
+    groups = {format: depset([file]) for format, file in outputs.items()}
+    if evidence:
+        groups["maven_license_evidence"] = depset([evidence])
     return [
         DefaultInfo(files = depset(outputs.values())),
-        OutputGroupInfo(**{format: depset([file]) for format, file in outputs.items()}),
+        OutputGroupInfo(**groups),
     ]
 
 sbom = rule(
@@ -128,8 +152,25 @@ sbom = rule(
             mandatory = True,
             doc = "Nonempty list of file labels with one lockfile per label.",
         ),
+        "maven_lockfiles": attr.label_list(
+            allow_files = [".json"],
+            doc = "Optional rules_jvm_external version 3 lockfiles. Fill missing Maven licenses from published POMs when allow_network is True. Return evidence through maven_license_evidence.",
+        ),
         "_enrich": attr.label(
             default = Label("//private:enrich.jq"),
+            allow_single_file = True,
+        ),
+        "_maven_enrich": attr.label(
+            default = Label("//private:maven_enrich.jq"),
+            allow_single_file = True,
+        ),
+        "_maven_licenses": attr.label(
+            default = Label("//private:maven_licenses"),
+            executable = True,
+            cfg = "exec",
+        ),
+        "_maven_schema": attr.label(
+            default = Label("//private:maven_license_evidence.schema.json"),
             allow_single_file = True,
         ),
         "_runner": attr.label(

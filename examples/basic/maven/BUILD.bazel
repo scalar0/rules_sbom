@@ -1,0 +1,22 @@
+load("@rules_sbom//:defs.bzl", "maven_sbom_inputs", "sbom")
+
+maven_inputs = maven_sbom_inputs(
+    name = "maven_inputs",
+    artifacts = ["org.example:example:1"],
+)
+
+sbom(
+    name = "sbom",
+    formats = [
+        "syft-json",
+        "spdx-json@3.0",
+    ],
+    lockfiles = ["maven_install.json"] + maven_inputs,
+    maven_lockfiles = ["maven_install.json"],
+)
+
+filegroup(
+    name = "evidence",
+    srcs = [":sbom"],
+    output_group = "maven_license_evidence",
+)
